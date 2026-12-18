@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -307,7 +308,7 @@ func (d *Pan115) UploadByMultipart(ctx context.Context, params *driver115.Upload
 	defer cancel()
 	defer timeout.Stop()
 
-	if chunks, err = SplitFile(fileSize); err != nil {
+	if chunks, err = SplitFileByPartSize(fileSize, 64*utils.MB); err != nil {
 		return nil, err
 	}
 
@@ -488,6 +489,7 @@ LOOP:
 
 	// 不知道啥原因，oss那边分片上传不计算sha1，导致115服务器校验错误
 	// params.Callback.Callback = strings.ReplaceAll(params.Callback.Callback, "${sha1}", params.SHA1)
+	sort.Slice(parts, func(i, j int) bool { return parts[i].PartNumber < parts[j].PartNumber })
 	if _, err := bucket.CompleteMultipartUpload(imur, parts, append(
 		driver115.OssOption(params, currentToken),
 		oss.CallbackResult(&bodyBytes),
